@@ -1,0 +1,52 @@
+# Render Blueprint — deploys Fieldnote backend (FastAPI + LangGraph) and frontend (React 19 + Vite).
+# Deploy via: https://render.com/deploy?repo=https://github.com/MahimVyas/Fieldnote
+
+services:
+  - type: web
+    name: fieldnote-backend
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: ENVIRONMENT
+        value: production
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: DATABASE_PATH
+        value: ./data/fieldnote.db
+      - key: DOCUMENTS_PATH
+        value: ./documents
+      # Optional: add at least one LLM key in the Render dashboard for full AI brief synthesis.
+      # Without a key, Fieldnote still retrieves real PDFs/transcripts/docs and uses extractive synthesis.
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+
+  - type: web
+    name: fieldnote-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_BASE_URL
+        fromService:
+          type: web
+          name: fieldnote-backend
+          envVarKey: RENDER_EXTERNAL_URL

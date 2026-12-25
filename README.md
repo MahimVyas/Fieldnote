@@ -1,226 +1,195 @@
 # Fieldnote
 
-[![CI](https://github.com/fieldnote/fieldnote/actions/workflows/ci.yml/badge.svg)](https://github.com/fieldnote/fieldnote/actions/workflows/ci.yml)
-![Node](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)
-![Docker](https://img.shields.io/badge/docker-ready-2496ED?logo=docker&logoColor=white)
+[![CI](https://github.com/MahimVyas/Fieldnote/actions/workflows/ci.yml/badge.svg)](https://github.com/MahimVyas/Fieldnote/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-multi--agent-111827)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Render](https://img.shields.io/badge/Render-ready-46E3B7?logo=render&logoColor=black)
 ![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)
 
-**Fieldnote is a local-first, multi-agent evidence research workbench.** Ask a
-research question; a small team of specialist agents gathers evidence across
-the web, scholarly literature, YouTube, and your private files — then returns
-a traceable, caveated evidence brief. It runs with Node alone: no API key and
-no `npm install` required.
+**Fieldnote is a production-ready, multi-agent research workbench built with LangChain, LangGraph, FastAPI, and React 19.** Ask a technical or scientific question and Fieldnote fans out specialist agents across the live internet — pulling real scholarly papers and open-access PDFs, YouTube videos with timestamped transcripts, official documentation, web articles, and your own uploaded files — then returns a citation-grounded evidence brief streamed in real time.
 
-## Contents
+No mock data, no demo mode, and zero fake fallbacks.
 
-- [Features](#features)
-- [Quickstart](#quickstart)
-- [How it works](#how-it-works)
-- [Configuration](#configuration)
-- [API reference](#api-reference)
-- [Project structure](#project-structure)
-- [Deployment](#deployment)
-- [Development](#development)
-- [Security notes](#security-notes)
-- [Contributing](#contributing)
-- [License](#license)
+---
 
-## Features
+## Architecture
 
-- **Four specialist agents** — Web Scout (Wikipedia + optional SearXNG),
-  Paper Trail (Crossref + Semantic Scholar + arXiv + OpenAlex, including
-  open-access PDF links), Video Listener (live YouTube search), and Document
-  Reader (local `.md`/`.txt` files) run independently and in parallel. **Thorough** depth adds full
-  article extracts, a second query-expansion round, and higher result caps;
-  **Quick** stays fast with single-round snippets.
-- **Evidence reviewer** — deduplicates sources and ranks them by relevance,
-  reliability, and citation count before anything is presented.
-- **Traceable briefs** — every brief carries source excerpts, relevance
-  signals, reliability labels, coverage metrics, an evidence map, and research
-  gaps. Synthesis runs OpenRouter → local Ollama → keyless free tier →
-  extractive fallback, with citation reachability validation on the AI paths.
-  AI briefs add key takeaways and self-test Q&A. (The keyless fallback only
-  ever receives already-public excerpts.)
-- **Take it with you** — export any brief as Markdown or JSON, copy it to the
-  clipboard, or print it, straight from the results header. Every evidence
-  entry carries one-click APA and BibTeX citations, and each brief gets a
-  shareable link.
-- **Installable app** — manifest, generated icons, and an offline-caching
-  service worker (app shell only, never the API) make Fieldnote at home on
-  phones and desktops.
-- **Async runs with live progress** — `POST /api/runs` returns `202`
-  immediately; poll `GET /api/runs/:id` for per-agent status.
-- **Local-first library** — research is saved to `data/research.json` and
-  mirrored into browser storage, so past briefs survive server restarts and
-  stay openable, exportable, and deletable even when the server is down.
-- **Production hygiene** — structured access logs with request IDs, rate
-  limiting, atomic persistence, security headers (incl. CSP), health endpoint
-  with version, graceful shutdown, non-root Docker image with `HEALTHCHECK`.
-- **Polished UI** — dark mode with system-preference detection, responsive
-  layout, keyboard-accessible controls, reduced-motion support, printable
-  briefs, and a live service-status footer. The prompt lives in an always-on
-  bottom chat bar; home shows your past research as pick-up-where-you-left-off
-  conversations. While a run is in flight the page enters a quiet working
-  mode: hero and agent cards collapse into a sticky status strip, and only
-  progress plus results stay on screen. `⌘↵` starts a run, `⌘K` opens the
-  command palette, and the mic button dictates questions where supported.
+```
+                         ┌──▶ Paper & PDF Agent       (arXiv, OpenAlex, Crossref, Semantic Scholar + pypdf)
+                         │
+Question ──▶ Planner ────┼──▶ YouTube & Transcript    (Live YouTube search + youtube-transcript-api)
+            (LangChain)  │                                                                                ──▶ Reviewer ──▶ Synthesizer ──▶ SQLite
+                         ├──▶ Docs & Web Agent        (Tavily / SearXNG / DuckDuckGo + Wikipedia + BS4)                   (LangChain LLM)
+                         │
+                         └──▶ Document Reader Agent   (Uploaded .pdf, .md, .txt files)
+```
 
-## Quickstart
+Everything is orchestrated as a compiled **`langgraph.graph.StateGraph`** with parallel fan-out/fan-in and streamed to the React UI via **Server-Sent Events (`GET /api/runs/{id}/events`)**.
 
-Requires Node.js 20 or later.
+### Key Capabilities
+
+- **Real scholarly papers & PDF extraction** — Searches arXiv, OpenAlex, Crossref, and Semantic Scholar concurrently, resolves direct open-access PDF links, and parses real PDF text with `pypdf`.
+- **Real YouTube videos & transcripts** — Searches live YouTube results without requiring a YouTube API key, renders video thumbnails and durations, and pulls real timestamped transcripts via `youtube-transcript-api`.
+- **Technical documentation & open-web retrieval** — Uses Tavily or SearXNG when configured, or keyless DuckDuckGo (`ddgs`) + Wikipedia out of the box, enriched with clean HTML article extraction via BeautifulSoup.
+- **Upload your own files** — Upload `.pdf`, `.md`, or `.txt` documents directly through the UI; the Document Reader agent searches them alongside live web results.
+- **Multi-provider LangChain synthesis** — Automatically selects the first configured provider: **OpenRouter → OpenAI → Anthropic → Google Gemini → Ollama**. Without an API key, Fieldnote still runs all real retrieval agents and produces a clean, citation-locked extractive brief directly from the fetched sources.
+- **Crisp UI with affectUI (Clean)** — Built with React 19, TypeScript, Vite, and free self-contained components from [affectUI](https://www.affectui.com) (`clean` style: hairline shadows, subtle motion, zero CSS bloat), installed via the shadcn registry (`frontend/components.json`).
+- **One-click Render hosting** — Includes `render.yaml` Blueprint to deploy both the FastAPI LangGraph backend (Web Service) and React frontend (Static Site).
+
+---
+
+## Project Structure
+
+```
+Fieldnote/
+├── backend/                     # Python 3.12 + FastAPI + LangChain + LangGraph
+│   ├── app/
+│   │   ├── main.py              # REST API, SSE streaming, CORS, file uploads, rate limiting
+│   │   ├── config.py            # Environment-driven Pydantic settings
+│   │   ├── models.py            # Shared Pydantic schemas
+│   │   ├── llm.py               # Multi-provider LangChain ChatModel factory
+│   │   ├── graph.py             # LangGraph StateGraph multi-agent workflow
+│   │   ├── store.py             # Persistent SQLite run archive (WAL mode)
+│   │   └── tools/
+│   │       ├── papers.py        # arXiv, OpenAlex, Crossref, Semantic Scholar + pypdf
+│   │       ├── youtube.py       # Live YouTube search + transcript extraction
+│   │       ├── docs.py          # Tavily / SearXNG / DuckDuckGo + Wikipedia + BS4
+│   │       └── files.py         # Local/uploaded PDF, MD, TXT scanner
+│   ├── tests/test_pipeline.py   # Pytest suite
+│   ├── Dockerfile               # Production container
+│   ├── requirements.txt
+│   ├── runtime.txt
+│   └── .env.example
+├── frontend/                    # React 19 + TypeScript + Vite + affectUI (Clean)
+│   ├── components.json          # shadcn config with @affectui registry
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── ui/              # Free affectUI clean components
+│   │   │   ├── AgentTrace.tsx   # Live LangGraph node & tool-call viewer
+│   │   │   ├── BriefView.tsx    # Citation-linked brief, takeaways, follow-ups, export
+│   │   │   ├── SourcesView.tsx  # Filterable papers/PDFs, YouTube transcripts, docs, BibTeX
+│   │   │   └── SettingsDialog.tsx # Render backend URL & document upload manager
+│   │   ├── api.ts               # REST + SSE client
+│   │   ├── types.ts             # TypeScript API types
+│   │   ├── index.css            # Neutral hairline design tokens
+│   │   └── App.tsx              # Workbench shell
+│   ├── package.json
+│   └── vite.config.ts
+├── render.yaml                  # Render Blueprint (backend + frontend)
+├── .github/workflows/ci.yml     # CI for pytest + tsc + Vite build
+└── LICENSE
+```
+
+---
+
+## Local Development
+
+### 1. Backend (FastAPI + LangGraph)
+
+Requires Python 3.11+ (3.12 recommended).
 
 ```bash
-npm start
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # optional: add OPENROUTER_API_KEY / OPENAI_API_KEY / etc.
+uvicorn app.main:app --reload --port 8000
 ```
 
-Open `http://localhost:3000`, type a question, choose your sources, and press
-**Research**.
+Interactive API docs are available at `http://localhost:8000/docs`.
 
-With Docker Compose (persists data in a named volume):
+### 2. Frontend (React 19 + Vite + affectUI)
+
+Requires Node.js 20+.
 
 ```bash
-docker compose up --build
+cd frontend
+npm install
+npm run dev
 ```
 
-> **GitHub Pages preview:** the workflow in `.github/workflows/pages.yml`
-> publishes the UI as a static preview. Research runs, the library, and
-> exports need the Node server, so on Pages the app switches to a silent
-> demo mode (no API calls, no console errors) instead.
+Open `http://localhost:5173`. Vite proxies `/api/*` directly to `http://127.0.0.1:8000`.
 
-Optional integrations via environment variables (see [Configuration](#configuration)):
+### Adding more affectUI components
+
+`frontend/components.json` already registers the `@affectui` namespace:
 
 ```bash
-FIELDNOTE_SEARX_URL=https://searx.be npm start          # open-web results
-FIELDNOTE_OLLAMA_URL=http://localhost:11434 npm start  # LLM-written briefs
+cd frontend
+npx shadcn@latest add @affectui/<component-name>
 ```
 
-## How it works
+---
 
+## Deploying to Render
+
+### Option A: One-Click Blueprint (`render.yaml`)
+
+1. Push this repository to GitHub.
+2. In the [Render Dashboard](https://dashboard.render.com), click **New → Blueprint** and select `MahimVyas/Fieldnote`.
+3. Render automatically provisions:
+   - **`fieldnote-backend`** — Python 3.12 Web Service running `uvicorn app.main:app --host 0.0.0.0 --port $PORT` with health check `/api/health`.
+   - **`fieldnote-frontend`** — Static Site built from `frontend/` with `VITE_API_BASE_URL` automatically wired to the backend URL.
+4. (Recommended) Open **`fieldnote-backend` → Environment** and add at least one LLM key (`OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GOOGLE_API_KEY`).
+
+### Option B: Docker
+
+```bash
+cd backend
+docker build -t fieldnote-backend .
+docker run --rm -p 8000:8000 -e OPENROUTER_API_KEY=your_key fieldnote-backend
 ```
-Question → Planner → ┌─────────────┐
-                     │ Web Scout    │──┐
-                     │ Paper Trail  │──┤
-                     │ Video List.  │──┼→ Evidence reviewer → Brief writer → Library
-                     │ Doc Reader   │──┘
-                     └─────────────┘
-```
 
-1. **Planner** (`plan()` in `agents.js`) translates the enabled sources into
-   specialist tasks.
-2. **Agents** execute concurrently. Web and paper agents query public APIs;
-   the video agent parses live YouTube search results; the document agent
-   scores local files by term overlap. On Thorough depth, the web agent
-   upgrades snippets to full article introductions and the paper agent fires
-   a second round with query terms expanded from round-one titles.
-3. **Evidence reviewer** (`reviewEvidence()`) deduplicates by URL/title and
-   sorts by relevance score, reliability tier
-   (`scholarly > private > context/record > discovery`), then citations.
-4. **Brief writer** (`writeBrief()`) asks local Ollama for a structured brief
-   over reachability-checked citations; when Ollama is unavailable it falls
-   back to extractive summarization — top-scoring sentences quoted verbatim
-   from the retrieved excerpts, each traced to its source. The brief header
-   always shows which synthesis produced it.
-5. The run result is persisted atomically to `data/research.json` and served
-   back to the UI, which renders the summary, evidence map, and coverage.
-   Every research gap carries a **Dig deeper** button that starts a focused
-   follow-up run over the same sources.
+---
 
-## Configuration
+## Environment Variables (`backend/`)
 
 | Variable | Default | Description |
 |---|---|---|
-| `PORT` | `3000` | HTTP port to listen on. |
-| `FIELDNOTE_DATA_PATH` | `data/research.json` | JSON file for the research archive. |
-| `FIELDNOTE_DOCUMENTS_PATH` | `documents/` | Directory scanned for `.md`/`.txt` files. |
-| `FIELDNOTE_SEARX_URL` | _(empty)_ | Base URL of a SearXNG instance for open-web results. |
-| `FIELDNOTE_OLLAMA_URL` | `http://localhost:11434` | Ollama server for LLM brief synthesis. Unreachable → template fallback. |
-| `FIELDNOTE_OPENROUTER_API_KEY` | _(empty)_ | OpenRouter key for cloud AI synthesis (takes priority). Keep in local `.env`, never committed. |
-| `FIELDNOTE_OPENROUTER_MODEL` | `openai/gpt-4o-mini` | Model used for OpenRouter synthesis and study aids. Free `:free` models work but carry a 50 req/day limit. |
-| `FIELDNOTE_AI` | _(unset)_ | Set to `off` to disable all AI providers (OpenRouter, Ollama, keyless) and always use local extractive summarization. |
-| `NODE_ENV` | _(empty)_ | Set to `production` in the container. |
+| `PORT` | `8000` | Server port (set automatically by Render). |
+| `CORS_ORIGINS` | `http://localhost:5173,...` | Allowed frontend origins (comma-separated, or `*`). |
+| `DATABASE_PATH` | `./data/fieldnote.db` | SQLite file for saved research runs. |
+| `DOCUMENTS_PATH` | `./documents` | Directory for uploaded `.pdf`, `.md`, and `.txt` files. |
+| `OPENROUTER_API_KEY` | — | Priority 1 LLM provider via LangChain (`OPENROUTER_MODEL` defaults to `openai/gpt-4o-mini`). |
+| `OPENAI_API_KEY` | — | Priority 2 LLM provider (`OPENAI_MODEL` defaults to `gpt-4o-mini`). |
+| `ANTHROPIC_API_KEY` | — | Priority 3 LLM provider (`ANTHROPIC_MODEL` defaults to `claude-3-5-sonnet-latest`). |
+| `GOOGLE_API_KEY` | — | Priority 4 LLM provider (`GEMINI_MODEL` defaults to `gemini-2.0-flash`). |
+| `OLLAMA_BASE_URL` | — | Priority 5 local LLM provider (`OLLAMA_MODEL` defaults to `llama3.2`). |
+| `TAVILY_API_KEY` | — | Optional upgraded web & docs search. Falls back to DuckDuckGo + Wikipedia automatically. |
+| `SEARXNG_URL` | — | Optional self-hosted SearXNG instance. |
 
-Copy `.env.example` to `.env` for local customization. Private documents stay
-on disk: the static file server refuses to serve `data/` and `documents/`.
+---
 
-## API reference
+## API Reference
 
-| Method & path | Description | Success |
-|---|---|---|
-| `GET /api/health` | Liveness, version, uptime, active-run count | `200` |
-| `POST /api/runs` | Start a run: `{ question, sources, depth }` | `202` |
-| `GET /api/runs/:id` | Run status, per-agent progress, final result | `200` |
-| `GET /api/projects` | Saved research archive | `200` |
-| `GET /api/projects/:id` | One saved brief (powers share links) | `200` |
-| `DELETE /api/runs/:id` | Cancel an in-flight run | `200` |
-| `GET /api/projects/:id/export?format=md` | Download brief as Markdown (`format=json` for JSON) | `200` |
-| `DELETE /api/projects/:id` | Delete a saved brief | `204` |
+| Method & Path | Description |
+|---|---|
+| `GET /api/health` | Service status, active LLM & search providers, run/document counts |
+| `POST /api/runs` | Launch a LangGraph multi-agent research run (`202 Accepted`) |
+| `GET /api/runs` | List saved research runs |
+| `GET /api/runs/{id}` | Fetch full run state, sources, tool trace, and brief |
+| `GET /api/runs/{id}/events` | Server-Sent Events stream of live agent & tool execution |
+| `GET /api/runs/{id}/export?format=md\|json` | Download brief as Markdown or full run as JSON |
+| `DELETE /api/runs/{id}` | Delete a saved run |
+| `GET /api/youtube/{video_id}/transcript` | Fetch full timestamped YouTube transcript |
+| `GET /api/documents` | List uploaded research files |
+| `POST /api/documents/upload` | Upload `.pdf`, `.md`, or `.txt` file (up to 15 MB) |
+| `GET /api/documents/{filename}` | Download/preview an uploaded file |
+| `DELETE /api/documents/{filename}` | Delete an uploaded file |
 
-Errors are JSON: `{ "error": "message" }`. `POST /api/runs` validates input
-(question length 4–1000 chars, at least one of `Web`, `Papers`, `YouTube`,
-`Documents`) and writes are rate-limited to 20 requests/minute per IP; reads
-(health, runs, projects) are unlimited.
+---
 
-Example:
-
-```bash
-curl -X POST http://localhost:3000/api/runs \
-  -H 'Content-Type: application/json' \
-  -d '{"question":"How does spaced repetition affect retention?","sources":["Web","Papers"],"depth":"Thorough"}'
-```
-
-## Project structure
-
-```
-├── server.js          # HTTP server, routing, rate limiting, persistence
-├── agents.js          # planner, agents, reviewer, brief writer, validators
-├── index.html         # UI markup
-├── style.css          # theme (light/dark), layout, print styles
-├── script.js          # UI logic, polling, library management
-├── favicon.svg        # app icon
-├── test/              # node:test suites (offline, deterministic)
-├── documents/         # local research material (.md/.txt, gitignored content)
-├── data/              # runtime archive (gitignored)
-├── Dockerfile         # non-root production image with HEALTHCHECK
-└── docker-compose.yml # one-command deployment with persistent volume
-```
-
-## Deployment
+## Verification
 
 ```bash
-docker build -t fieldnote .
-docker run --rm -p 3000:3000 -v fieldnote-data:/var/lib/fieldnote fieldnote
+# Backend tests
+cd backend && PYTHONPATH=. pytest -v
+
+# Frontend type-check & production build
+cd frontend && npm run typecheck && npm run build
 ```
-
-For an internet-facing or multi-user deployment, put the service behind a
-TLS-terminating reverse proxy with authentication, replace the file store and
-in-memory run state with Postgres plus a durable queue, and centralize
-logs/metrics/error reporting.
-
-## Development
-
-```bash
-npm run dev    # watch mode
-npm test       # unit tests (no network or Ollama required)
-npm run check  # syntax check all JS entry points
-```
-
-CI (`.github/workflows/ci.yml`) runs checks and tests on Node 20/22/24 and
-builds the Docker image on every push and pull request.
-
-## Security notes
-
-- Security response headers on every response, including a
-  Content-Security-Policy scoped to self, inline UI code, and Google Fonts.
-- Request bodies capped at 32 KB; questions capped at 1000 chars.
-- Atomic writes (`tmp` + rename, mode `0600`) for the research archive.
-- Path-traversal guards on the static file server; `data/` and `documents/`
-  are never served.
-- Outbound fetches carry 5–9 s timeouts so a slow upstream cannot stall a run.
-
-## Contributing
-
-Issues and pull requests are welcome. Please run `npm run check` and
-`npm test` before submitting, and keep new agent connectors offline-testable.
 
 ## License
 
