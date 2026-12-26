@@ -1,7 +1,8 @@
 """YouTube video search and real transcript extraction tool.
 
-Searches live YouTube results with zero API keys required and pulls real
-timestamped transcripts using youtube-transcript-api.
+Searches live YouTube results with zero API keys required, filters results by
+topical relevance to the research question, and pulls real timestamped
+transcripts using youtube-transcript-api.
 """
 
 from __future__ import annotations
@@ -22,6 +23,36 @@ USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
 )
+
+STOPWORDS = {
+    "the", "and", "for", "with", "that", "this", "from", "what", "how", "why",
+    "are", "was", "were", "have", "has", "had", "into", "about", "does", "can",
+    "will", "would", "could", "should", "best", "explain", "explained", "give",
+    "find", "need", "want", "please", "help", "over", "between", "using", "use",
+    "tutorial", "lecture", "deep", "dive", "video", "youtube", "course", "full",
+}
+
+
+def _core_terms(query: str) -> list[str]:
+    seen: set[str] = set()
+    out: list[str] = []
+    for tok in re.findall(r"[A-Za-z0-9][A-Za-z0-9\-\+]{1,}", query):
+        low = tok.lower()
+        if low in STOPWORDS or len(low) < 2 or low in seen:
+            continue
+        if len(low) == 2 and not tok.isupper() and low not in {"ai", "ml", "rl", "os", "db"}:
+            continue
+        seen.add(low)
+        out.append(low)
+    return out[:6]
+
+
+def _overlap_score(text: str, terms: list[str]) -> float:
+    if not terms:
+        return 1.0
+    low = text.lower()
+    hits = sum(1 for t in terms if t in low)
+    return hits / len(terms)
 
 
 def _extract_initial_data(html: str) -> dict[str, Any] | None:
@@ -49,7 +80,7 @@ def _text_from_runs(node: Any) -> str:
     return ""
 
 
-async def search_youtube_videos(query: str, limit: int = 6) -> list[dict[str, Any]]:
+async def search_youtube_videos(query: str, limit: int = 8) -> list[dict[str, Any]]:
     url = f"https://www.youtube.com/results?search_query={quote_plus(query)}"
     headers = {"User-Agent": USER_AGENT, "Accept-Language": "en-US,en;q=0.9"}
     try:
@@ -79,7 +110,11 @@ async def search_youtube_videos(query: str, limit: int = 6) -> list[dict[str, An
                     seen_ids.add(vid)
                     channel = _text_from_runs(vr.get("ownerText")) or _text_from_runs(vr.get("longBylineText"))
                     duration = _text_from_runs(vr.get("lengthText"))
-                    snippet = _text_from_runs(vr.get("detailedMetadataSnippets", [{}])[0].get("snippetText")) if vr.get("detailedMetadataSnippets") else ""
+                    snippet = (
+                        _text_from_runs(vr.get("detailedMetadataSnippets", [{}])[0].get("snippetText"))
+                        if vr.get("detailedMetadataSnippets")
+                        else ""
+                    )
                     if not snippet:
                         snippet = _text_from_runs(vr.get("descriptionSnippet"))
                     published = _text_from_runs(vr.get("publishedTimeText"))
@@ -115,7 +150,6 @@ def fetch_transcript_sync(video_id: str, max_snippets: int = 80) -> list[Transcr
 
     raw_items: list[Any] = []
     try:
-        # youtube-transcript-api >= 1.0 instance API
         api = YouTubeTranscriptApi()
         if hasattr(api, "fetch"):
             fetched = api.fetch(video_id, languages=["en", "en-US", "en-GB"])
@@ -157,12 +191,15 @@ async def gather_youtube(
     queries: list[str],
     depth: str = "thorough",
 ) -> list[EvidenceSource]:
-    limit = 6 if depth == "thorough" else 3
+    target_limit = 6 if depth == "thorough" else 3
+    fetch_limit = target_limit + 5
+    terms = _core_terms(queries[0])
+
     search_batches = await asyncio.gather(
-        *[search_youtube_videos(q, limit=limit) for q in queries[:2]],
+        *[search_youtube_videos(q, limit=fetch_limit) for q in queries[:2]],
         return_exceptions=True,
     )
-    videos: list[dict[str, Any]] = []
+    candidates: list[dict[str, Any]] = []
     seen: set[str] = set()
     for batch in search_batches:
         if isinstance(batch, Exception):
@@ -170,15 +207,28 @@ async def gather_youtube(
         for v in batch:
             if v["video_id"] not in seen:
                 seen.add(v["video_id"])
-                videos.append(v)
+                candidates.append(v)
 
-    videos = videos[:limit]
+    if not candidates:
+        return []
+
+    # Rank and filter candidates strictly by topical match before fetching transcripts
+    scored_videos: list[tuple[float, dict[str, Any]]] = []
+    for v in candidates:
+        title_score = _overlap_score(v["title"], terms)
+        desc_score = _overlap_score(v["description"] or "", terms)
+        combined = title_score * 0.72 + desc_score * 0.28
+        if combined >= 0.25 or not terms:
+            scored_videos.append((combined, v))
+
+    scored_videos.sort(key=lambda pair: pair[0], reverse=True)
+    videos = [v for _, v in scored_videos[:target_limit]]
     if not videos:
         return []
 
     # Fetch real transcripts in parallel
     transcript_results = await asyncio.gather(
-        *[fetch_full_transcript(v["video_id"], max_snippets=60 if depth == "thorough" else 25) for v in videos],
+        *[fetch_full_transcript(v["video_id"], max_snippets=70 if depth == "thorough" else 30) for v in videos],
         return_exceptions=True,
     )
 
