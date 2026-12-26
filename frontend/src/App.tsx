@@ -7,9 +7,11 @@ import {
   FolderOpen,
   Globe,
   Menu,
+  Moon,
   PlaySquare,
   Plus,
   Settings,
+  Sun,
   Trash2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge-clean';
@@ -76,8 +78,23 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    if (typeof window === 'undefined') return 'light';
+    const saved = window.localStorage.getItem('fieldnote_theme');
+    if (saved === 'dark' || saved === 'light') return saved;
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  });
   const unsubRef = useRef<(() => void) | null>(null);
   const toast = useToast();
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    window.localStorage.setItem('fieldnote_theme', theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
 
   const refreshMeta = useCallback(async () => {
     try {
@@ -364,6 +381,14 @@ export default function App() {
                 New
               </Button>
             )}
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+            />
             <Button
               variant="ghost"
               size="sm"
