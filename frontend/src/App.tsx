@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import {
   ArrowRight,
   BookOpen,
   Compass,
+  ExternalLink,
   FileText,
   FolderOpen,
   Globe,
@@ -13,6 +14,7 @@ import {
   Settings,
   Sun,
   Trash2,
+  Workflow,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge-clean';
 import { Button } from '@/components/ui/button-clean';
@@ -25,6 +27,7 @@ import { BriefView } from '@/components/BriefView';
 import { ResearchAnimation } from '@/components/ResearchAnimation';
 import { SettingsDialog } from '@/components/SettingsDialog';
 import { SourcesView } from '@/components/SourcesView';
+import { SystemDesignDialog } from '@/components/SystemDesignDialog';
 import { useToast } from '@/components/Toast';
 import { api, subscribeToRun } from '@/api';
 import type {
@@ -77,6 +80,7 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [designOpen, setDesignOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     if (typeof window === 'undefined') return 'light';
@@ -92,8 +96,24 @@ export default function App() {
     window.localStorage.setItem('fieldnote_theme', theme);
   }, [theme]);
 
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  const toggleTheme = (e: MouseEvent<HTMLButtonElement>) => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    const x = `${Math.round((e.clientX / window.innerWidth) * 100)}%`;
+    const y = `${Math.round((e.clientY / window.innerHeight) * 100)}%`;
+    document.documentElement.style.setProperty('--fn-tx', x);
+    document.documentElement.style.setProperty('--fn-ty', y);
+
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => void;
+    };
+    if (doc.startViewTransition && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      doc.startViewTransition(() => {
+        document.documentElement.setAttribute('data-theme', next);
+        setTheme(next);
+      });
+    } else {
+      setTheme(next);
+    }
   };
 
   const refreshMeta = useCallback(async () => {
@@ -347,6 +367,33 @@ export default function App() {
           >
             Backend & Files
           </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<Workflow size={13} />}
+            onClick={() => setDesignOpen(true)}
+            style={{ width: '100%', justifyContent: 'center' }}
+          >
+            System Design
+          </Button>
+          <div className="fn-project-links">
+            <a
+              href="https://odm-llm.vercel.app/chat"
+              target="_blank"
+              rel="noreferrer"
+              className="fn-project-link"
+            >
+              ODM <ExternalLink size={10} />
+            </a>
+            <a
+              href="https://mahimvyas.github.io/AutoTriage-ITSM/"
+              target="_blank"
+              rel="noreferrer"
+              className="fn-project-link"
+            >
+              AutoTriage <ExternalLink size={10} />
+            </a>
+          </div>
         </div>
       </aside>
 
@@ -384,7 +431,11 @@ export default function App() {
             <Button
               variant="ghost"
               size="sm"
-              icon={theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+              icon={
+                <span key={theme} className="fn-theme-toggle-icon">
+                  {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+                </span>
+              }
               onClick={toggleTheme}
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
               title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
@@ -632,6 +683,10 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
         health={health}
         onSaved={() => void refreshMeta()}
+      />
+      <SystemDesignDialog
+        open={designOpen}
+        onClose={() => setDesignOpen(false)}
       />
     </div>
   );
