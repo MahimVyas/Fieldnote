@@ -7,8 +7,9 @@ import {
   FileText,
   FolderOpen,
   Globe,
-  Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   PlaySquare,
   Plus,
   Settings,
@@ -81,7 +82,9 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [designOpen, setDesignOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth > 900 : true
+  );
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     if (typeof window === 'undefined') return 'light';
     const saved = window.localStorage.getItem('fieldnote_theme');
@@ -147,7 +150,7 @@ export default function App() {
 
   const openRun = async (id: string) => {
     setError(null);
-    setSidebarOpen(false);
+    if (window.innerWidth <= 900) setSidebarOpen(false);
     unsubRef.current?.();
     try {
       const full = await api.getRun(id);
@@ -264,9 +267,16 @@ export default function App() {
   const isRunning = activeRun?.status === 'running' || activeRun?.status === 'queued';
 
   return (
-    <div className="fn-shell">
+    <div className="fn-shell" data-sidebar-open={sidebarOpen ? 'true' : 'false'}>
+      {sidebarOpen && (
+        <div
+          className="fn-sidebar-backdrop"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
       {/* Sidebar */}
-      <aside className="fn-sidebar" data-open={sidebarOpen ? 'true' : 'false'}>
+      <aside className="fn-sidebar" aria-hidden={!sidebarOpen}>
         <div className="fn-brand">
           <div className="fn-brand-left">
             <div className="fn-logo">
@@ -277,18 +287,29 @@ export default function App() {
               <div className="fn-brand-tag">LangGraph Research</div>
             </div>
           </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={<Plus size={13} />}
-            onClick={() => {
-              unsubRef.current?.();
-              setActiveRun(null);
-              setError(null);
-              setSidebarOpen(false);
-            }}
-            aria-label="New research"
-          />
+          <div className="fn-row" style={{ gap: 4 }}>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<Plus size={13} />}
+              onClick={() => {
+                unsubRef.current?.();
+                setActiveRun(null);
+                setError(null);
+                if (window.innerWidth <= 900) setSidebarOpen(false);
+              }}
+              aria-label="New research"
+              title="New research"
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<PanelLeftClose size={14} />}
+              onClick={() => setSidebarOpen(false)}
+              aria-label="Close sidebar"
+              title="Close sidebar"
+            />
+          </div>
         </div>
 
         <div className="fn-sidebar-scroll">
@@ -404,10 +425,11 @@ export default function App() {
             <Button
               variant="ghost"
               size="sm"
-              className="fn-mobile-toggle"
-              icon={<Menu size={16} />}
+              className="fn-sidebar-toggle"
+              icon={sidebarOpen ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}
               onClick={() => setSidebarOpen((o) => !o)}
-              aria-label="Toggle sidebar"
+              aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+              title={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
             />
             <span className="fn-topbar-title">
               {activeRun ? activeRun.question : 'New Research Session'}
