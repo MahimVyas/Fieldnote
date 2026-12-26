@@ -1346,3 +1346,169 @@ body,
     animation: none !important;
   }
 }
+
+/* Dark mode fixes for affectUI Card, Stack, Suggestions, & Inputs */
+html[data-theme='dark'] .fn-suggestion-btn {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+html[data-theme='dark'] .fn-suggestion-btn:hover {
+  border-color: rgba(237, 89, 57, 0.45);
+  background: var(--surface-muted);
+}
+
+html[data-theme='dark'] .fn-suggestion-label {
+  color: var(--text-muted);
+}
+
+html[data-theme='dark'] .fn-suggestion-text {
+  color: var(--text-secondary);
+}
+
+html[data-theme='dark'] .fn-stack {
+  color: var(--text);
+}
+
+html[data-theme='dark'] .fn-input {
+  color: var(--text);
+  background: var(--bg);
+  border-color: var(--border-strong);
+}
+
+html[data-theme='dark'] .fn-input:focus {
+  border-color: #ed5939;
+}
+
+html[data-theme='dark'] .ui-crdc,
+html[data-theme='dark'] .ui-crdc__body,
+html[data-theme='dark'] .ui-crdc__head,
+html[data-theme='dark'] .ui-crdc__foot,
+html[data-theme='dark'] .ui-crdc__titles {
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+}
+
+html[data-theme='dark'] .ui-crdc__title,
+html[data-theme='dark'] .ui-crdc h1,
+html[data-theme='dark'] .ui-crdc h2,
+html[data-theme='dark'] .ui-crdc h3,
+html[data-theme='dark'] .ui-crdc h4 {
+  color: var(--text) !important;
+}
+
+html[data-theme='dark'] .ui-crdc__desc,
+html[data-theme='dark'] .ui-crdc__muted {
+  color: var(--text-muted) !important;
+}
+
+html[data-theme='dark'] .ui-crdc p,
+html[data-theme='dark'] .ui-crdc li {
+  color: var(--text-secondary);
+}
+
+html[data-theme='dark'] .ui-crdc__icon {
+  color: var(--text-secondary) !important;
+}
+
+html[data-theme='dark'] .ui-tccc__row,
+html[data-theme='dark'] .ui-tccc__group,
+html[data-theme='dark'] .ui-tccc__trigger {
+  color: var(--text) !important;
+  background: var(--surface) !important;
+}
+
+html[data-theme='dark'] .ui-tccc__summary {
+  color: var(--text-muted) !important;
+}
+
+html[data-theme='dark'] .ui-kbdc {
+  background: var(--surface-muted) !important;
+  color: var(--text-secondary) !important;
+  border-color: var(--border-strong) !important;
+}
+
+html[data-theme='dark'] .ui-segc__tab,
+html[data-theme='dark'] .ui-segc__btn {
+  color: var(--text-muted) !important;
+}
+
+html[data-theme='dark'] .ui-segc__tab[aria-selected='true'],
+html[data-theme='dark'] .ui-segc__btn[aria-checked='true'] {
+  color: var(--text) !important;
+}
+
+html[data-theme='dark'] .ui-segc[data-variant='tray'] {
+  background: var(--surface-muted) !important;
+}
+
+html[data-theme='dark'] .ui-segc[data-variant='tray'] .ui-segc__pill {
+  background: var(--surface) !important;
+}
+
+/* Sliding Collapsible Sidebar (Desktop + Mobile) */
+.fn-shell {
+  grid-template-columns: 272px minmax(0, 1fr);
+  transition: grid-template-columns 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fn-shell[data-sidebar-open='false'] {
+  grid-template-columns: 0px minmax(0, 1fr);
+}
+
+.fn-sidebar {
+  width: 272px;
+  min-width: 0;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease, border-color 200ms ease;
+}
+
+.fn-shell[data-sidebar-open='false'] .fn-sidebar {
+  transform: translateX(-272px);
+  opacity: 0;
+  pointer-events: none;
+  border-right-color: transparent;
+}
+
+.fn-sidebar-toggle {
+  display: inline-flex !important;
+}
+
+.fn-sidebar-backdrop {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .fn-shell,
+  .fn-shell[data-sidebar-open='false'] {
+    grid-template-columns: 1fr;
+  }
+  .fn-sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 55;
+    width: 280px;
+    transform: translateX(-100%);
+    opacity: 1;
+    pointer-events: auto;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  }
+  .fn-shell[data-sidebar-open='false'] .fn-sidebar {
+    transform: translateX(-100%);
+    opacity: 1;
+    pointer-events: none;
+  }
+  .fn-shell[data-sidebar-open='true'] .fn-sidebar {
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+  .fn-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(2px);
+  }
+}

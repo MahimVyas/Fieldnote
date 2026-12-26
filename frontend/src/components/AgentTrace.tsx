@@ -88,12 +88,12 @@ export function AgentTrace({
                   gap: 12,
                   padding: '10px 12px',
                   borderRadius: 9,
-                  background: '#fafafa',
-                  border: '1px solid rgba(17,24,39,0.07)',
+                  background: 'var(--bg)',
+                  border: '1px solid var(--border)',
                 }}
               >
                 <div className="fn-row" style={{ gap: 10, minWidth: 0 }}>
-                  <span style={{ color: '#52525b', display: 'inline-flex' }}>
+                  <span style={{ color: 'var(--text-secondary)', display: 'inline-flex' }}>
                     {agent.status === 'completed' ? (
                       <CheckCircle2 size={15} color="#059669" />
                     ) : agent.status === 'failed' ? (
@@ -103,17 +103,17 @@ export function AgentTrace({
                     )}
                   </span>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: '#111827' }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>
                       {agent.name}
                     </div>
-                    <div style={{ fontSize: 12, color: '#71717a' }}>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                       {agent.error || agent.summary || (agent.status === 'skipped' ? 'Not selected' : 'Waiting in graph…')}
                     </div>
                   </div>
                 </div>
                 <div className="fn-row" style={{ flexShrink: 0 }}>
                   {agent.duration_ms != null && (
-                    <span style={{ fontSize: 11.5, color: '#71717a', fontFamily: 'var(--font-mono)' }}>
+                    <span style={{ fontSize: 11.5, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
                       {(agent.duration_ms / 1000).toFixed(1)}s
                     </span>
                   )}
@@ -159,15 +159,15 @@ export function AgentTrace({
                   style={{
                     padding: '10px 12px',
                     borderRadius: 8,
-                    background: '#fafafa',
-                    border: '1px solid rgba(17,24,39,0.06)',
+                    background: 'var(--bg)',
+                    border: '1px solid var(--border)',
                   }}
                 >
-                  <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', color: '#71717a', marginBottom: 6 }}>
+                  <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 6 }}>
                     {key}
                   </div>
                   {queries.map((q) => (
-                    <div key={q} style={{ fontSize: 12.5, color: '#27272a', marginBottom: 4 }}>
+                    <div key={q} style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginBottom: 4 }}>
                       “{q}”
                     </div>
                   ))}

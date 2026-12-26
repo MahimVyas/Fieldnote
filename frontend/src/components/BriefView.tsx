@@ -168,7 +168,7 @@ export function BriefView({
             <Card>
               <CardHeader title="Actionable Takeaways" titleAs="h3" />
               <CardContent>
-                <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.6, color: '#27272a' }}>
+                <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.6, color: 'var(--text-secondary)' }}>
                   {brief.takeaways.map((t, i) => (
                     <li key={i} style={{ marginBottom: 6 }}>
                       {t}
@@ -182,7 +182,7 @@ export function BriefView({
             <Card>
               <CardHeader title="Evidence Gaps & Caveats" titleAs="h3" />
               <CardContent>
-                <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.6, color: '#52525b' }}>
+                <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.6, color: 'var(--text-muted)' }}>
                   {brief.gaps.map((g, i) => (
                     <li key={i} style={{ marginBottom: 6 }}>
                       {g}
@@ -203,7 +203,7 @@ export function BriefView({
               {brief.self_test.map((item, idx) => (
                 <div key={idx}>
                   <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 4 }}>{item.question}</div>
-                  <div style={{ fontSize: 13, color: '#52525b', lineHeight: 1.55 }}>{item.answer}</div>
+                  <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.55 }}>{item.answer}</div>
                   {idx < brief.self_test.length - 1 && (
                     <div style={{ marginTop: 10 }}>
                       <Separator />
@@ -234,8 +234,8 @@ export function BriefView({
                   className="fn-suggestion-btn"
                   style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
                 >
-                  <span style={{ fontSize: 13, fontWeight: 500, color: '#111827' }}>{q}</span>
-                  <ArrowUpRight size={14} color="#71717a" />
+                  <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text)' }}>{q}</span>
+                  <ArrowUpRight size={14} color="var(--text-muted)" />
                 </button>
               ))}
             </div>

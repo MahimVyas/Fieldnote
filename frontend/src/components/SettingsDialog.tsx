@@ -78,7 +78,7 @@ export function SettingsDialog({
         <div className="fn-row" style={{ justifyContent: 'space-between', marginBottom: 14 }}>
           <div>
             <div style={{ fontSize: 15, fontWeight: 650 }}>Backend & Documents</div>
-            <div style={{ fontSize: 12, color: '#71717a' }}>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
               Connect to your Render FastAPI backend and manage uploaded PDFs/notes.
             </div>
           </div>
@@ -139,7 +139,7 @@ export function SettingsDialog({
           {error && <div className="fn-error-banner">{error}</div>}
 
           {docs.length === 0 ? (
-            <div style={{ fontSize: 12.5, color: '#71717a', padding: '8px 0' }}>
+            <div style={{ fontSize: 12.5, color: 'var(--text-muted)', padding: '8px 0' }}>
               No local documents uploaded yet.
             </div>
           ) : (
@@ -153,14 +153,15 @@ export function SettingsDialog({
                     justifyContent: 'space-between',
                     padding: '6px 9px',
                     borderRadius: 7,
-                    background: '#fafafa',
-                    border: '1px solid rgba(17,24,39,0.06)',
+                    background: 'var(--bg)',
+                    border: '1px solid var(--border)',
                     fontSize: 12.5,
+                    color: 'var(--text)',
                   }}
                 >
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {d.filename}{' '}
-                    <span style={{ color: '#71717a' }}>({(d.size_bytes / 1024).toFixed(1)} KB)</span>
+                    <span style={{ color: 'var(--text-muted)' }}>({(d.size_bytes / 1024).toFixed(1)} KB)</span>
                   </span>
                   <Button
                     variant="ghost"
