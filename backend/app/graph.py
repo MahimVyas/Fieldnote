@@ -90,23 +90,47 @@ def _keywords(question: str) -> list[str]:
 
 def _heuristic_plan(question: str) -> dict[str, list[str]]:
     clean = re.sub(r"\s+", " ", question).strip()
-    kws = " ".join(_keywords(clean)[:6]) or clean
+    kws = _keywords(clean)
+    core = " ".join(kws[:6]) or clean
+    tight = " ".join(kws[:4]) or core
     return {
-        "papers": [clean, f"{kws} survey benchmark pdf"],
-        "youtube": [f"{clean} explained lecture", f"{kws} tutorial deep dive"],
-        "docs": [f"{kws} official documentation", clean],
-        "web": [clean],
+        "papers": [core, tight],
+        "youtube": [f"{core} explained", core],
+        "docs": [f"{core} documentation", core],
+        "web": [core],
     }
 
 
 def _score_source(question: str, source: EvidenceSource) -> float:
-    terms = {k.lower() for k in _keywords(question)}
-    haystack = f"{source.title} {source.excerpt} {source.full_text_preview or ''}".lower()
-    overlap = (sum(1 for t in terms if t in haystack) / max(len(terms), 1)) if terms else 0.5
-    rel_weight = RELIABILITY_WEIGHT.get(source.reliability, 0.1)
-    depth_bonus = 0.12 if (source.pdf_extracted or source.transcript_available) else (0.06 if source.full_text_preview else 0.0)
-    citation_bonus = min(0.10, ((source.citation_count or 0) / 500.0) * 0.10)
-    return round(min(1.0, overlap * 0.52 + rel_weight + depth_bonus + citation_bonus), 3)
+    kws = [k.lower() for k in _keywords(question)]
+    if not kws:
+        return 0.5
+    title_low = source.title.lower()
+    body_low = f"{source.excerpt} {source.full_text_preview or ''}".lower()
+
+    # Title match matters most for true topical precision
+    title_hits = sum(1 for t in kws if t in title_low)
+    title_cov = title_hits / len(kws)
+
+    body_hits = sum(1 for t in kws if t in body_low)
+    body_cov = body_hits / len(kws)
+
+    # Exact bigram phrase match bonus (e.g., "flash attention", "server components")
+    bigrams = [f"{kws[i]} {kws[i + 1]}" for i in range(len(kws) - 1)]
+    phrase_bonus = 0.0
+    if bigrams:
+        phrase_hits = sum(1 for bg in bigrams if bg in title_low or bg in body_low)
+        phrase_bonus = min(0.16, (phrase_hits / len(bigrams)) * 0.16)
+
+    rel_weight = RELIABILITY_WEIGHT.get(source.reliability, 0.1) * 0.55
+    depth_bonus = 0.08 if (source.pdf_extracted or source.transcript_available) else (0.04 if source.full_text_preview else 0.0)
+    citation_bonus = min(0.06, ((source.citation_count or 0) / 800.0) * 0.06)
+
+    # Penalize sources that barely touch the topic at all
+    raw_score = title_cov * 0.44 + body_cov * 0.30 + phrase_bonus + rel_weight + depth_bonus + citation_bonus
+    if title_hits == 0 and body_cov < 0.34:
+        raw_score *= 0.4
+    return round(min(1.0, raw_score), 3)
 
 
 def _format_brief_markdown(question: str, brief: ResearchBrief, sources: list[EvidenceSource]) -> str:
@@ -551,7 +575,11 @@ async def run_research_graph(
             deduped.append(src)
 
         deduped.sort(key=lambda s: s.relevance_score, reverse=True)
-        capped = deduped[: (28 if state["depth"] == "thorough" else 16)]
+        # Drop low-relevance noise unless we'd fall below 3 sources total
+        filtered = [s for s in deduped if s.relevance_score >= 0.30]
+        if len(filtered) >= 3:
+            deduped = filtered
+        capped = deduped[: (24 if state["depth"] == "thorough" else 14)]
 
         elapsed_ms = int((time.perf_counter() - started) * 1000)
         await _emit_agent(AgentStep(
