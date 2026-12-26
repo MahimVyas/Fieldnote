@@ -64,6 +64,7 @@ class SelfTestItem(BaseModel):
 class ResearchBrief(BaseModel):
     title: str
     summary: str
+    summary_bullets: list[str] = Field(default_factory=list)
     findings: list[KeyFinding] = Field(default_factory=list)
     takeaways: list[str] = Field(default_factory=list)
     gaps: list[str] = Field(default_factory=list)

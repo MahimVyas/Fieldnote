@@ -118,11 +118,15 @@ def _format_brief_markdown(question: str, brief: ResearchBrief, sources: list[Ev
         + (f" (`{brief.synthesis_model}`)" if brief.synthesis_model else "")
         + f" · **Sources:** {len(sources)} · **Grounded Citations:** {brief.grounded_citation_count}",
         "",
-        "## Executive Summary",
+        "## AI Summary",
         "",
         brief.summary,
         "",
     ]
+    if brief.summary_bullets:
+        for bullet in brief.summary_bullets:
+            lines.append(f"- {bullet}")
+        lines.append("")
     if brief.findings:
         lines.extend(["## Key Findings", ""])
         for f in brief.findings:
@@ -232,9 +236,19 @@ def _extractive_brief(question: str, sources: list[EvidenceSource]) -> ResearchB
         f"What benchmarks and evaluation metrics are standard for {question}?",
     ]
 
+    summary_bullets: list[str] = []
+    for f in findings[:5]:
+        cites = " ".join(f"[{c}]" for c in f.citations)
+        summary_bullets.append(f"{f.claim} {cites}".strip())
+    if not summary_bullets:
+        summary_bullets.append(
+            f"Collected {len(sources)} unique source(s) covering papers, videos, docs, and web results."
+        )
+
     brief = ResearchBrief(
         title=question[:96],
         summary=" ".join(summary_parts),
+        summary_bullets=summary_bullets,
         findings=findings,
         takeaways=takeaways,
         gaps=gaps,
@@ -593,6 +607,7 @@ async def run_research_graph(
                         "{\n"
                         '  "title": "concise brief title",\n'
                         '  "summary": "2-4 sentence executive summary referencing key sources",\n'
+                        '  "summary_bullets": ["concise bullet point 1 citing [1]", "bullet point 2", "bullet point 3", "bullet point 4", "bullet point 5"],\n'
                         '  "findings": [{"claim": "...", "citations": [1, 2], "confidence": "high|medium|low"}],\n'
                         '  "takeaways": ["actionable takeaway 1", "..."],\n'
                         '  "gaps": ["evidence gap or limitation 1", "..."],\n'
@@ -632,9 +647,20 @@ async def run_research_graph(
                         if isinstance(item, dict) and item.get("question") and item.get("answer")
                     ]
                     cited_all = {c for f in findings for c in f.citations}
+                    raw_bullets = [
+                        str(x).strip()
+                        for x in (parsed.get("summary_bullets") or [])
+                        if str(x).strip()
+                    ][:6]
+                    if not raw_bullets:
+                        raw_bullets = [
+                            f"{f.claim} {' '.join(f'[{c}]' for c in f.citations)}".strip()
+                            for f in findings[:5]
+                        ]
                     brief = ResearchBrief(
                         title=str(parsed.get("title") or state["question"])[:120],
                         summary=str(parsed["summary"]).strip(),
+                        summary_bullets=raw_bullets,
                         findings=findings,
                         takeaways=[str(x).strip() for x in (parsed.get("takeaways") or []) if str(x).strip()][:6],
                         gaps=[str(x).strip() for x in (parsed.get("gaps") or []) if str(x).strip()][:5],
