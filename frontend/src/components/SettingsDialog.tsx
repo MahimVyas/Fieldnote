@@ -3,6 +3,7 @@ import { Trash2, Upload, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge-clean';
 import { Button } from '@/components/ui/button-clean';
 import { Separator } from '@/components/ui/separator-clean';
+import { useToast } from '@/components/Toast';
 import { api, getApiBaseUrl, setApiBaseUrl } from '@/api';
 import type { DocumentItem, HealthResponse } from '@/types';
 
@@ -22,6 +23,7 @@ export function SettingsDialog({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const toast = useToast();
 
   useEffect(() => {
     if (!open) return;
@@ -34,6 +36,7 @@ export function SettingsDialog({
 
   const handleSave = () => {
     setApiBaseUrl(urlInput);
+    toast.success('Settings saved', urlInput.trim() ? `Backend set to ${urlInput.trim()}` : 'Using default backend proxy.');
     onSaved();
     onClose();
   };
@@ -45,9 +48,12 @@ export function SettingsDialog({
       await api.uploadDocument(file);
       const updated = await api.listDocuments();
       setDocs(updated);
+      toast.success('File uploaded', `${file.name} is ready for the Document Reader agent.`);
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed.');
+      const msg = err instanceof Error ? err.message : 'Upload failed.';
+      setError(msg);
+      toast.error('Upload failed', msg);
     } finally {
       setUploading(false);
     }
@@ -57,9 +63,12 @@ export function SettingsDialog({
     try {
       await api.deleteDocument(name);
       setDocs((prev) => prev.filter((d) => d.filename !== name));
+      toast.info('File removed', `${name} was deleted.`);
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Delete failed.');
+      const msg = err instanceof Error ? err.message : 'Delete failed.';
+      setError(msg);
+      toast.error('Delete failed', msg);
     }
   };
 

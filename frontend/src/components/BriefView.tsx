@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge-clean';
 import { Button } from '@/components/ui/button-clean';
 import { Card, CardContent, CardHeader } from '@/components/ui/card-clean';
 import { Separator } from '@/components/ui/separator-clean';
+import { useToast } from '@/components/Toast';
 import { api } from '@/api';
 import type { EvidenceSource, ResearchBrief } from '@/types';
 
@@ -27,16 +28,47 @@ export function BriefView({
   onJumpToSource: (index: number) => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const toast = useToast();
+
+  const renderWithCitations = (text: string) => {
+    const parts = text.split(/(\[\d+\])/g);
+    return parts.map((part, i) => {
+      const match = part.match(/^\[(\d+)\]$/);
+      if (!match) return <span key={i}>{part}</span>;
+      const num = Number(match[1]);
+      const target = sources[num - 1];
+      if (!target) return <span key={i}>{part}</span>;
+      return (
+        <button
+          key={i}
+          type="button"
+          className="fn-cite-pill"
+          title={target.title}
+          onClick={() => onJumpToSource(num - 1)}
+        >
+          {num}
+        </button>
+      );
+    });
+  };
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(brief.markdown || brief.summary);
       setCopied(true);
+      toast.success('Copied to clipboard', 'Full Markdown brief is ready to paste.');
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      // ignore clipboard errors
+      toast.error('Copy failed', 'Clipboard permission was denied by the browser.');
     }
   };
+
+  const bullets =
+    brief.summary_bullets && brief.summary_bullets.length > 0
+      ? brief.summary_bullets
+      : brief.findings
+          .slice(0, 5)
+          .map((f) => `${f.claim} ${f.citations.map((c) => `[${c}]`).join(' ')}`.trim());
 
   return (
     <div className="fn-stack" style={{ gap: 16 }}>
@@ -55,7 +87,12 @@ export function BriefView({
               >
                 {copied ? 'Copied' : 'Copy MD'}
               </Button>
-              <a href={api.exportUrl(runId, 'md')} download style={{ textDecoration: 'none' }}>
+              <a
+                href={api.exportUrl(runId, 'md')}
+                download
+                style={{ textDecoration: 'none' }}
+                onClick={() => toast.info('Downloading brief', 'Exporting as Markdown (.md).')}
+              >
                 <Button variant="secondary" size="sm" icon={<Download size={13} />}>
                   Export
                 </Button>
@@ -65,7 +102,20 @@ export function BriefView({
         />
         <CardContent>
           <div className="fn-brief-prose">
-            <p>{brief.summary}</p>
+            <div className="fn-row" style={{ gap: 6, marginBottom: 8 }}>
+              <Badge tone="info" icon={<Sparkles size={11} />}>
+                AI Summary
+              </Badge>
+              <Badge tone="neutral">{brief.synthesis_engine}</Badge>
+            </div>
+            <p>{renderWithCitations(brief.summary)}</p>
+            {bullets.length > 0 && (
+              <ul className="fn-summary-bullets">
+                {bullets.map((bullet, idx) => (
+                  <li key={idx}>{renderWithCitations(bullet)}</li>
+                ))}
+              </ul>
+            )}
           </div>
         </CardContent>
       </Card>

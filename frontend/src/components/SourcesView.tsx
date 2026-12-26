@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge-clean';
 import { Button } from '@/components/ui/button-clean';
 import { CodeBlock } from '@/components/ui/code-block-clean';
 import { SegmentedControl } from '@/components/ui/segmented-control-clean';
+import { useToast } from '@/components/Toast';
 import { api } from '@/api';
 import type { EvidenceSource, SourceKind, TranscriptSnippet } from '@/types';
 
@@ -31,6 +32,7 @@ export function SourcesView({
   const [loadingTx, setLoadingTx] = useState<Record<string, boolean>>({});
   const [openBibtex, setOpenBibtex] = useState<Record<string, boolean>>({});
   const [openPreview, setOpenPreview] = useState<Record<string, boolean>>({});
+  const toast = useToast();
 
   const filtered =
     filter === 'all' ? sources : sources.filter((s) => s.kind === filter);
@@ -55,8 +57,10 @@ export function SourcesView({
     try {
       const lines = await api.getTranscript(src.video_id);
       setExpandedTx((prev) => ({ ...prev, [src.id]: lines }));
+      toast.success('Transcript loaded', `${lines.length} timestamped lines fetched.`);
     } catch {
       setExpandedTx((prev) => ({ ...prev, [src.id]: [] }));
+      toast.warning('Transcript unavailable', 'This video does not expose English captions.');
     } finally {
       setLoadingTx((prev) => ({ ...prev, [src.id]: false }));
     }

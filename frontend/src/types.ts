@@ -55,6 +55,7 @@ export interface SelfTestItem {
 export interface ResearchBrief {
   title: string;
   summary: string;
+  summary_bullets?: string[];
   findings: KeyFinding[];
   takeaways: string[];
   gaps: string[];

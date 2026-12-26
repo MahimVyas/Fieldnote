@@ -20,8 +20,10 @@ import { NumberTicker } from '@/components/ui/number-ticker';
 import { SegmentedControl } from '@/components/ui/segmented-control-clean';
 import { AgentTrace } from '@/components/AgentTrace';
 import { BriefView } from '@/components/BriefView';
+import { ResearchAnimation } from '@/components/ResearchAnimation';
 import { SettingsDialog } from '@/components/SettingsDialog';
 import { SourcesView } from '@/components/SourcesView';
+import { useToast } from '@/components/Toast';
 import { api, subscribeToRun } from '@/api';
 import type {
   DepthKind,
@@ -75,6 +77,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const unsubRef = useRef<(() => void) | null>(null);
+  const toast = useToast();
 
   const refreshMeta = useCallback(async () => {
     try {
@@ -117,7 +120,9 @@ export default function App() {
         attachStream(full.id);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load run.');
+      const msg = err instanceof Error ? err.message : 'Failed to load run.';
+      setError(msg);
+      toast.error('Could not load run', msg);
     }
   };
 
@@ -148,9 +153,19 @@ export default function App() {
         setActiveRun(completed);
         setTab(completed.brief ? 'brief' : 'trace');
         void refreshMeta();
+        if (completed.status === 'completed') {
+          const pdfs = completed.sources.filter((s) => s.pdf_url).length;
+          toast.success(
+            'Research complete',
+            `Gathered ${completed.sources.length} sources${pdfs ? ` (${pdfs} PDFs)` : ''} and generated AI summary.`
+          );
+        } else {
+          toast.error('Research failed', completed.errors[0] || 'Check Agent Trace for details.');
+        }
       },
       onError: (err) => {
         setError(err.message);
+        toast.error('Live stream error', err.message);
       },
     });
   };
@@ -158,7 +173,9 @@ export default function App() {
   const startResearch = async (overrideQuestion?: string) => {
     const q = (overrideQuestion ?? question).trim();
     if (q.length < 4) {
-      setError('Enter a specific research question (at least 4 characters).');
+      const msg = 'Enter a specific research question (at least 4 characters).';
+      setError(msg);
+      toast.warning('Question too short', msg);
       return;
     }
     setError(null);
@@ -169,10 +186,13 @@ export default function App() {
       setActiveRun(created);
       setQuestion('');
       setTab('trace');
+      toast.info('Research started', `Dispatching ${sources.length} agent stream(s)…`);
       attachStream(created.id);
       void refreshMeta();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not start research run.');
+      const msg = err instanceof Error ? err.message : 'Could not start research run.';
+      setError(msg);
+      toast.error('Failed to start run', msg);
     } finally {
       setSubmitting(false);
     }
@@ -185,8 +205,11 @@ export default function App() {
       if (activeRun?.id === id) {
         setActiveRun(null);
       }
+      toast.info('Run deleted', 'Removed from your research history.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete run.');
+      const msg = err instanceof Error ? err.message : 'Failed to delete run.';
+      setError(msg);
+      toast.error('Delete failed', msg);
     }
   };
 
@@ -506,6 +529,13 @@ export default function App() {
                   </div>
                 </div>
               </div>
+
+              {isRunning && (
+                <ResearchAnimation
+                  question={activeRun.question}
+                  agents={activeRun.agents}
+                />
+              )}
 
               <div style={{ marginBottom: 18 }}>
                 <SegmentedControl
